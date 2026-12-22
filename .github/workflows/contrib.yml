@@ -1,0 +1,43 @@
+name: contribution graph
+
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"   # every 15 minutes, off the busy top of the hour
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: contrib
+  cancel-in-progress: true
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Draw the graph from live data
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_LOGIN: ${{ github.repository_owner }}
+        run: python3 .github/contrib/contrib.py dist
+
+      # The SVGs live on their own branch with a single commit, so main stays clean.
+      - name: Publish to the output branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          git init -q -b output
+          git add contrib-dark.svg contrib-light.svg
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Update contribution graph"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" output
